@@ -7,6 +7,7 @@ on:
   push:
     branches: [dev]
     paths:
+      - '.github/workflows/update-pages.yml'
       - 'data/**'
       - 'web/**'
       - 'scripts/**'
@@ -14,9 +15,7 @@ on:
       - '!scripts/susfs_fixes/**'
 
 permissions:
-  contents: write
-  pages: write
-  id-token: write
+  contents: read
 
 concurrency:
   group: pages
@@ -25,6 +24,8 @@ concurrency:
 jobs:
   update-data:
     runs-on: ubuntu-24.04
+    permissions:
+      contents: write
     outputs:
       data-changed: ${{ steps.commit.outputs.changed }}
     steps:
@@ -37,9 +38,9 @@ jobs:
       - name: Run incremental update
         working-directory: scripts
         run: |
-          # Exit 0 = data changed, 2 = no changes, 1 = real error
+          # 退出码：0 表示数据有变更，2 表示无变更，1 表示出错。
           python update_data.py && exit_code=0 || exit_code=$?
-          if [ $exit_code -eq 1 ]; then
+          if [ "$exit_code" -eq 1 ]; then
             echo "::error::update_data.py failed with an error"
             exit 1
           fi
@@ -59,26 +60,25 @@ jobs:
             echo "changed=true" >> "$GITHUB_OUTPUT"
           fi
 
-  deploy-pages:
+  build-pages:
     if: ${{ github.repository == 'zzh20188/GKI_KernelSU_SUSFS' }}
     needs: update-data
     runs-on: ubuntu-24.04
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+    permissions:
+      contents: read
+      pages: read
+    outputs:
+      artifact-name: ${{ steps.artifact.outputs.name }}
     steps:
       - uses: actions/checkout@v7
         with:
           ref: dev
 
-      - name: Pull latest data
-        run: git pull origin dev
-
       - name: Copy data to web directory
-        run: cp -r data/ web/data/
+        run: cp -r data/. web/data/
 
       # 构建前端资源（webpack 打包 JS/SCSS → dist/）
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: '20'
 
@@ -91,13 +91,49 @@ jobs:
         run: rm -rf web/node_modules
 
       - name: Setup Pages
-        uses: actions/configure-pages@v5
+        uses: actions/configure-pages@v6
+
+      # 整次重跑时使用新名称，仅重跑部署时继续使用构建任务的原产物。
+      - name: Set Pages artifact name
+        id: artifact
+        run: echo "name=github-pages-${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_OUTPUT"
 
       - name: Upload artifact
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-pages-artifact@v5
         with:
+          name: ${{ steps.artifact.outputs.name }}
           path: web
 
+  deploy-pages:
+    needs: build-pages
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url || steps.retry.outputs.page_url }}
+    steps:
       - name: Deploy to GitHub Pages
         id: deployment
-        uses: actions/deploy-pages@v4
+        continue-on-error: true
+        uses: actions/deploy-pages@v5
+        with:
+          artifact_name: ${{ needs.build-pages.outputs.artifact-name }}
+
+      # 产物可能尚未出现在部署服务的列表中；已创建部署则不再重复提交。
+      - name: Wait for Pages artifact visibility
+        if: steps.deployment.outcome == 'failure' && steps.deployment.outputs.page_url == ''
+        id: wait
+        run: sleep 60
+
+      - name: Retry GitHub Pages deployment
+        if: steps.wait.outcome == 'success'
+        id: retry
+        uses: actions/deploy-pages@v5
+        with:
+          artifact_name: ${{ needs.build-pages.outputs.artifact-name }}
+
+      - name: Report failed Pages deployment
+        if: steps.deployment.outcome == 'failure' && steps.deployment.outputs.page_url != ''
+        run: exit 1
