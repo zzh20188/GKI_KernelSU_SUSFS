@@ -163,6 +163,11 @@
       "date": "2026-09",
       "kernel": "6.1.176",
       "ref": "refs/heads/android14-6.1-2026-09"
+    },
+    {
+      "date": "2026-12",
+      "kernel": "6.1.182",
+      "ref": "refs/heads/android14-6.1-2026-12"
     }
   ]
 }
