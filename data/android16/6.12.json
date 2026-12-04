@@ -1,7 +1,7 @@
 {
   "android_version": "android16",
   "kernel_version": "6.12",
-  "lts": "6.12.119",
+  "lts": "6.12.120",
   "entries": [
     {
       "date": "2025-06",
@@ -34,6 +34,10 @@
     {
       "date": "2026-09",
       "kernel": "6.12.92"
+    },
+    {
+      "date": "2026-12",
+      "kernel": "6.12.97"
     }
   ]
 }
