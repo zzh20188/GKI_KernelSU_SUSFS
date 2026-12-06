@@ -636,8 +636,10 @@ jobs:
         run: |
           CUSTOM_TAG="${{ vars.MANAGER_STR }}"
 
-          # main 使用 Kbuild，builtin 与部分固定旧版本使用 Makefile。
-          if [ -f ./kernel/Kbuild ]; then
+          # 新版 builtin 将版本定义拆到 version.mk，其他布局仍使用 Kbuild 或 Makefile。
+          if [ -f ./kernel/kbuild-config/version.mk ]; then
+            KBUILD_FILE="./kernel/kbuild-config/version.mk"
+          elif [ -f ./kernel/Kbuild ]; then
             KBUILD_FILE="./kernel/Kbuild"
           elif [ -f ./kernel/Makefile ]; then
             KBUILD_FILE="./kernel/Makefile"
