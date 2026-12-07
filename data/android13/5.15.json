@@ -167,7 +167,7 @@
     {
       "date": "2025-07",
       "kernel": "5.15.185",
-      "ref": "refs/heads/android13-5.15-2025-07"
+      "ref": "refs/heads/deprecated/android13-5.15-2025-07"
     },
     {
       "date": "2025-09",
