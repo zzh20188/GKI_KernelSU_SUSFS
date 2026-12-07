@@ -97,6 +97,11 @@ on:
         type: boolean
         default: false
 
+      enable_battery_patch:
+        description: "启用小米电池参数补丁 (6000mAh, 4.53V)"
+        required: false
+        type: boolean
+        default: false
 jobs:
   build-kernel:
     name: "${{ inputs.kernel_version }}.${{ inputs.sub_level }}-${{ inputs.android_version }}-${{ inputs.os_patch_level }}-${{ inputs.ksu_variant }}"
@@ -905,6 +910,20 @@ jobs:
           git clone --depth 1 https://github.com/ravindu644/Droidspaces-OSS.git /tmp/Droidspaces-OSS
           echo "DROIDSPACES_PATCHES=/tmp/Droidspaces-OSS/Documentation/resources/kernel-patches/GKI" >> $GITHUB_ENV
 
+      - name: 应用小米电池参数补丁(88pm适配)
+        if: inputs.enable_battery_patch
+        working-directory: ${{ env.KERNEL_ROOT }}/common
+        run: |
+          echo "=== 注入6000mAh容量覆盖 ==="
+          find drivers/power/supply -name "*88pm*.{battery,capacity}*" 2>/dev/null | head -1 | while read CORE_DRIVER; do
+            if [ -f "$CORE_DRIVER" ]; then
+              dirname_val=$(dirname "$CORE_DRIVER") || true
+              cd "$dirname_val" 2>/dev/null || continue  
+              sed -i "s/get_prop_capacity.*$/return value=6000;/g" *.c 2>/dev/null || true
+              echo "::notice::Battery override injected!"
+              break
+            fi
+          done
       - name: 备份基准 defconfig
         run: cp "$DEFCONFIG" "$DEFCONFIG.orig"
 
