@@ -1212,6 +1212,32 @@ jobs:
             echo "::warning::lz4k_oplus.patch 应用失败，可能已应用或上下文不匹配"
           fi
 
+      - name: 为 EROFS 的 LZ4 原地解压设置安全余量下限
+        working-directory: ${{ env.KERNEL_ROOT }}/common
+        run: |
+          # lz4/lz4@3d5c81017890：快速解码最多额外写入 63 字节，数据膨胀还需预留 2 字节。
+          # 仅在 EROFS 判断是否共用缓冲区时设置下限，保留解码器要求的更大余量。
+          file=fs/erofs/decompressor.c
+          mapfile -t calls < <(grep -n '^[^#*/]*\bLZ4_DECOMPRESS_INPLACE_MARGIN(' "$file")
+
+          # 5.x 传入局部变量，6.x 传入请求字段。只接受可重复求值的已知参数。
+          pattern='LZ4_DECOMPRESS_INPLACE_MARGIN\((inlen|inputsize|rq->inputsize)\)'
+          if (( ${#calls[@]} != 1 )) || [[ ! ${calls[0]} =~ $pattern ]]; then
+            echo "::error::无法识别 $file 中的 LZ4 原地解压余量判断，请检查调用位置和参数"
+            exit 1
+          fi
+
+          margin=${BASH_REMATCH[0]}
+          size=${BASH_REMATCH[1]}
+          required="max_t(unsigned int, $margin, ($size >> 8) + 65)"
+          if [[ ${calls[0]} == *"$required"* ]]; then
+            echo "EROFS 已设置 LZ4 原地解压余量下限"
+            exit 0
+          fi
+          line=${calls[0]%%:*}
+          sed -i "${line}s/$margin/$required/" "$file"
+          echo "已更新 $file 第 $line 行的解压余量判断"
+
       - name: 修复 6.6 WiFi/蓝牙兼容性（三星 + 小米）
         if: inputs.kernel_version == '6.6'
         working-directory: ${{ env.KERNEL_ROOT }}/common
