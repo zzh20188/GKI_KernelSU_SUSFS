@@ -31,6 +31,7 @@ English | [**简体中文**](README.md)
 3. Synced upstream SUSFS updates and added compatibility with unsupported GKI versions
 4. Refreshed the web UI style
 5. Releases now also ship the SUSFS patches, corresponding to **upstream `50_add_susfs_in_gki-<kernel version>.patch` and the other files** (except `10_enable_susfs_for_ksu.patch`, which is already built into SukiSU). They can be used as a drop-in replacement without SUSFS-side errors. This is not needed if you do not build kernels: typically you clone SukiSU into the source tree and apply this patch, then run the build script or bash commands directly, skipping many steps
+6. A larger minimum margin for in-place LZ4 decompression in EROFS may prevent bootloops after flashing a custom kernel on some Xiaomi devices running HyperOS 4.
 
 ---
 
